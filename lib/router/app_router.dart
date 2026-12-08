@@ -24,6 +24,7 @@ import '../screens/vendor/vendor_stats_screen.dart';
 import '../screens/vendor/vendor_reviews_screen.dart';
 import '../screens/vendor/vendor_edit_shop_screen.dart';
 import '../screens/vendor/vendor_livreurs_screen.dart';
+import '../screens/vendor/vendor_abonnement_screen.dart';
 
 // Client screens
 import '../screens/client/client_home_screen.dart';
@@ -324,6 +325,11 @@ class AppRouter {
           GoRoute(
             path: '/vendor/livreurs',
             builder: (_, __) => const VendorLivreursScreen(),
+          ),
+          // Abonnement mensuel de la boutique (migration_abonnement.sql).
+          GoRoute(
+            path: '/vendor/abonnement',
+            builder: (_, __) => const VendorAbonnementScreen(),
           ),
 
           // ══════════════════════════════
