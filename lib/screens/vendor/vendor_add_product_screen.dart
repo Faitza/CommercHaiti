@@ -40,6 +40,7 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
   final _picker = ImagePicker();
 
   final _nomCtrl = TextEditingController();
+  final _descriptionCtrl = TextEditingController();
   final _prixCtrl = TextEditingController();
   final _prixPromoCtrl = TextEditingController();
   final _stockCtrl = TextEditingController();
@@ -172,6 +173,7 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
       id: '',
       shopId: shopId,
       nom: _nomCtrl.text.trim(),
+      description: _descriptionCtrl.text.trim(),
       prix: double.parse(_prixCtrl.text),
       // Prix promo optionnel : null si le champ est vide.
       prixPromo: _prixPromoCtrl.text.isEmpty
@@ -288,6 +290,13 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
               _label('Nom du produit *'),
               _field(_nomCtrl, 'Ex: Robe fleurie',
                   validator: (v) => v == null || v.isEmpty ? traduire('Nom requis') : null),
+              const SizedBox(height: 16),
+
+              // Deskripsyon (pa obligatwa) : parèt sou paj detay pwodui a.
+              _label('Description du produit'),
+              _field(_descriptionCtrl,
+                  'Ex: Robe en coton, légère, parfaite pour l\'été',
+                  keyboardType: TextInputType.multiline, maxLines: 4),
               const SizedBox(height: 16),
 
               // Prix normal (obligatoire, doit être > 0) et prix promo
@@ -479,12 +488,14 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
   // coins arrondis) et validateur/clavier optionnels.
   Widget _field(TextEditingController ctrl, String hint,
       {String? Function(String?)? validator,
-      TextInputType? keyboardType}) {
+      TextInputType? keyboardType,
+      int maxLines = 1}) {
     final isDark = context.watch<ThemeProvider>().isDarkMode;
     return TextFormField(
         controller: ctrl,
         validator: validator,
         keyboardType: keyboardType,
+        maxLines: maxLines,
         decoration: InputDecoration(
           hintText: context.tr(hint),
           hintStyle: TextStyle(color: AppColors.textSecondaryFor(isDark)),
@@ -504,6 +515,7 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
     // Libère tous les controleurs de texte pour éviter les fuites
     // mémoire à la fermeture de l'écran.
     _nomCtrl.dispose();
+    _descriptionCtrl.dispose();
     _prixCtrl.dispose();
     _prixPromoCtrl.dispose();
     _stockCtrl.dispose();

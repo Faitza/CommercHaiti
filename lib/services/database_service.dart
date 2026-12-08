@@ -99,17 +99,50 @@ class DatabaseService {
   /// Crée un produit et retourne son id généré (même logique que
   /// createShop : on relit l'id juste après l'insertion).
   Future<String> createProduct(ProductModel product) async {
-    final response = await _supabase
-        .from('products')
-        .insert(product.toMap())
-        .select('id')
-        .single();
-    return response['id'] as String;
+    final data = product.toMap();
+    try {
+      final response = await _supabase
+          .from('products')
+          .insert(data)
+          .select('id')
+          .single();
+      return response['id'] as String;
+    } on PostgrestException catch (e) {
+      // Si migration_description_produit.sql pa ko pase sou baz la,
+      // kolòn "description" pa egziste : nou anrejistre san li.
+      if (!_colonneDescriptionManque(e, data)) rethrow;
+      data.remove('description');
+      final response = await _supabase
+          .from('products')
+          .insert(data)
+          .select('id')
+          .single();
+      return response['id'] as String;
+    }
   }
 
   /// Met à jour partiellement un produit (ex. prix, stock, disponibilité).
   Future<void> updateProduct(String productId, Map<String, dynamic> data) async {
-    await _supabase.from('products').update(data).eq('id', productId);
+    try {
+      await _supabase.from('products').update(data).eq('id', productId);
+    } on PostgrestException catch (e) {
+      // Même repli que createProduct (colonne description absente).
+      if (!_colonneDescriptionManque(e, data)) rethrow;
+      final sansDescription = Map<String, dynamic>.from(data)
+        ..remove('description');
+      await _supabase
+          .from('products')
+          .update(sansDescription)
+          .eq('id', productId);
+    }
+  }
+
+  /// Vrai si l'erreur vient de la colonne products.description qui
+  /// n'existe pas encore (migration_description_produit.sql pas lancée).
+  bool _colonneDescriptionManque(
+      PostgrestException e, Map<String, dynamic> data) {
+    return data.containsKey('description') &&
+        e.message.contains('description');
   }
 
   /// Supprime définitivement un produit de la table `products`.

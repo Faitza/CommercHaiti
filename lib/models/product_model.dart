@@ -2,7 +2,7 @@
 /// Branch : feature/client-home
 /// Path : lib/models/product_model.dart
 /// Table Supabase : products
-/// Colonnes : id, shop_id, nom, prix, prix_promo, photos, stock,
+/// Colonnes : id, shop_id, nom, description, prix, prix_promo, photos, stock,
 ///            categorie, sous_categorie, couleurs, tailles,
 ///            disponible, total_commandes, created_at
 ///
@@ -17,6 +17,9 @@ class ProductModel {
   final String shopId;
   /// Nom affiché du produit.
   final String nom;
+  /// Deskripsyon pwodui a (tèks vandè a ekri). Vide si pa gen.
+  /// Description du produit saisie par le vendeur ('' si aucune).
+  final String description;
   /// Prix normal (avant promotion).
   final double prix;
   /// Prix promotionnel, s'il y en a un. Nullable : absence de promo.
@@ -54,6 +57,7 @@ class ProductModel {
     required this.id,
     required this.shopId,
     required this.nom,
+    this.description = '',
     required this.prix,
     this.prixPromo,
     required this.photos,
@@ -108,6 +112,7 @@ class ProductModel {
       id:              map['id'] ?? id,
       shopId:          map['shop_id'] ?? '',
       nom:             map['nom'] ?? '',
+      description:     map['description'] ?? '',
       prix:            (map['prix'] ?? 0.0).toDouble(),
       prixPromo:       map['prix_promo']?.toDouble(),
       photos:          List<String>.from(map['photos'] ?? []),
@@ -134,6 +139,9 @@ class ProductModel {
     return {
       'shop_id':         shopId,
       'nom':             nom,
+      // Envoyée seulement si remplie : la colonne n'existe en base
+      // qu'après supabase/migration_description_produit.sql.
+      if (description.isNotEmpty) 'description': description,
       'prix':            prix,
       'prix_promo':      prixPromo,
       'photos':          photos,

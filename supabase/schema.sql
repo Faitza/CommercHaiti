@@ -53,6 +53,7 @@ create table if not exists public.products (
   id                uuid primary key default gen_random_uuid(),
   shop_id           uuid not null references public.shops(id) on delete cascade,
   nom               text not null,
+  description       text not null default '',
   prix              numeric(10,2) not null,
   prix_promo        numeric(10,2),
   photos            text[] not null default '{}',
