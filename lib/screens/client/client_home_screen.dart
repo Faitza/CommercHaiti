@@ -24,6 +24,7 @@ import 'recherche_photo_screen.dart';
 import '../../widgets/image_produit_widget.dart';
 import '../../widgets/product_card_widget.dart';
 import '../../l10n/traduction.dart';
+import '../auth/guest_home_screen.dart';
 
 /// Foto ki parèt anba ble maren nan tèt akèy la.
 const String kAkeyFotoBanye = 'assets/images/banniere_accueil.jpg';
@@ -48,8 +49,16 @@ const double kAkeyOpasiteBle = 0.68;
 /// flux temps réel (les boutiques, via ShopProvider.listenShops), des
 /// requêtes Supabase "one-shot" (produits populaires, promotions,
 /// recherche), et un Provider pour la gestion des favoris.
+///
+/// Mòd vizitè ([visiteur] = true) : se menm ekran an ki sèvi pou moun ki
+/// pa konekte (GuestHomeScreen). Tout bagay parèt menm jan (tèt, pwomo,
+/// pwodui popilè, boutik), sèl diferans : panye, kòmand ak favori mande
+/// moun nan konekte (GuestHomeScreen.showInscriptionSheet).
+/// Mode visiteur : même écran pour les visiteurs non connectés ; seuls
+/// le panier, les commandes et les favoris demandent de se connecter.
 class ClientHomeScreen extends StatefulWidget {
-  const ClientHomeScreen({super.key});
+  final bool visiteur;
+  const ClientHomeScreen({super.key, this.visiteur = false});
   @override
   State<ClientHomeScreen> createState() => _ClientHomeScreenState();
 }
@@ -290,7 +299,9 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       // Menu latéral (tiroir) ouvert depuis la droite (endDrawer),
       // contenant les raccourcis principaux de navigation du compte
       // client.
-      endDrawer: AppDrawerWidget(
+      // Pa gen meni pou vizitè a (tout lyen yo mande yon kont, sof
+      // Boutiques/Tous les produits ki deja sou paj la).
+      endDrawer: widget.visiteur ? null : AppDrawerWidget(
         headerTitle: context.tr('Bonjour {nom}', {'nom': auth.prenom}),
         headerSubtitle: 'CommercHaiti · Les Cayes',
         settingsRoute: '/params',
@@ -392,6 +403,23 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         ],
                       ),
                     ),
+                    // Vizitè : yon sèl bouton « Se connecter » nan plas
+                    // klòch notifikasyon an ak meni an.
+                    if (widget.visiteur)
+                      OutlinedButton(
+                        onPressed: () => context.go('/role-selection'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          minimumSize: const Size(0, 32),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: Text(context.tr('Se connecter'),
+                            style: const TextStyle(fontSize: 12)),
+                      )
+                    else ...[
                     // Notifications (commandes, nouveaux produits des
                     // boutiques favorites) avec badge des non lues.
                     const NotificationBellWidget(),
@@ -413,6 +441,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                             color: Colors.white, size: 18),
                       ),
                     ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -424,7 +453,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         color: Color(0xFFF5A623), size: 16),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(context.tr('Bonjour {nom}', {'nom': auth.prenom}),
+                      child: Text(
+                          widget.visiteur
+                              ? context.tr('Bienvenue visiteur !')
+                              : context.tr('Bonjour {nom}', {'nom': auth.prenom}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -538,6 +570,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                           itemCount: _promoProduits.length,
                           itemBuilder: (_, i) => _ProduitCard(
                             product: _promoProduits[i],
+                            visiteur: widget.visiteur,
                             // push() : ouvre le détail produit,
                             // retour possible vers l'accueil.
                             onTap: () => context.push('/client/product',
@@ -695,11 +728,18 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               children: [
                 BottomNavItem(icon: Icons.home, label: context.tr('Accueil'), active: true,
                     onTap: () {}),
+                // Vizitè : Panier ak Commandes mande l konekte (BF-011).
                 BottomNavItem(icon: Icons.shopping_cart_outlined, label: context.tr('Panier'),
-                    badge: context.watch<CartProvider>().totalArticles,
-                    onTap: () => context.go('/cart')),
+                    badge: widget.visiteur
+                        ? 0
+                        : context.watch<CartProvider>().totalArticles,
+                    onTap: () => widget.visiteur
+                        ? GuestHomeScreen.showInscriptionSheet(context)
+                        : context.go('/cart')),
                 BottomNavItem(icon: Icons.inventory_2_outlined, label: context.tr('Commandes'),
-                    onTap: () => context.go('/order-history')),
+                    onTap: () => widget.visiteur
+                        ? GuestHomeScreen.showInscriptionSheet(context)
+                        : context.go('/order-history')),
               ],
             ),
           ),
@@ -749,6 +789,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               itemCount: _searchProduits.length,
               itemBuilder: (_, i) => _ProduitCard(
                 product: _searchProduits[i],
+                visiteur: widget.visiteur,
                 onTap: () => context.push('/client/product',
                     extra: _searchProduits[i]),
               ),
@@ -827,7 +868,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 class _ProduitCard extends StatelessWidget {
   final ProductModel product;
   final VoidCallback onTap;
-  const _ProduitCard({required this.product, required this.onTap});
+  // Vizitè : kè favori a mande l konekte.
+  final bool visiteur;
+  const _ProduitCard(
+      {required this.product, required this.onTap, this.visiteur = false});
 
   @override
   Widget build(BuildContext context) {
@@ -901,10 +945,12 @@ class _ProduitCard extends StatelessWidget {
                   top: 4, right: 4,
                   child: Consumer<FavoriteProvider>(
                     builder: (context, favProvider, _) {
-                      final estFavori = favProvider.isFavorite(product.shopId);
+                      final estFavori =
+                          !visiteur && favProvider.isFavorite(product.shopId);
                       return GestureDetector(
-                        onTap: () =>
-                            favProvider.toggleFavorite(product.shopId),
+                        onTap: () => visiteur
+                            ? GuestHomeScreen.showInscriptionSheet(context)
+                            : favProvider.toggleFavorite(product.shopId),
                         child: Container(
                           width: 26, height: 26,
                           decoration: const BoxDecoration(
