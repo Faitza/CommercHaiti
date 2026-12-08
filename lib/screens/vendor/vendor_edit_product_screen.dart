@@ -43,6 +43,7 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
   final _picker = ImagePicker();
 
   final _nomCtrl = TextEditingController();
+  final _descriptionCtrl = TextEditingController();
   final _prixCtrl = TextEditingController();
   final _prixPromoCtrl = TextEditingController();
   final _stockCtrl = TextEditingController();
@@ -96,6 +97,7 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
       setState(() {
         _product = p;
         _nomCtrl.text = p.nom;
+        _descriptionCtrl.text = p.description;
         _prixCtrl.text = p.prix.toStringAsFixed(0);
         _prixPromoCtrl.text = p.prixPromo?.toStringAsFixed(0) ?? '';
         _stockCtrl.text = p.stock.toString();
@@ -173,6 +175,10 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
     try {
       await _db.updateProduct(widget.productId, {
         'nom': _nomCtrl.text.trim(),
+        // Envoyée si remplie, ou si on efface une description existante.
+        if (_descriptionCtrl.text.trim().isNotEmpty ||
+            (_product?.description.isNotEmpty ?? false))
+          'description': _descriptionCtrl.text.trim(),
         'prix': double.parse(_prixCtrl.text),
         'prix_promo': _prixPromoCtrl.text.isEmpty
             ? null
@@ -325,6 +331,14 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
                           _field(_nomCtrl, 'Ex: Robe fleurie',
                               validator: (v) =>
                                   v == null || v.isEmpty ? traduire('Nom requis') : null),
+                          const SizedBox(height: 16),
+
+                          // Deskripsyon (pa obligatwa) : paj detay pwodui a.
+                          _label('Description du produit'),
+                          _field(_descriptionCtrl,
+                              'Ex: Robe en coton, légère, parfaite pour l\'été',
+                              keyboardType: TextInputType.multiline,
+                              maxLines: 4),
                           const SizedBox(height: 16),
 
                           Row(children: [
@@ -584,12 +598,14 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
   Widget _field(TextEditingController ctrl, String hint,
           {String? Function(String?)? validator,
           TextInputType? keyboardType,
+      int maxLines = 1,
           ValueChanged<String>? onChanged}) {
     final isDark = context.watch<ThemeProvider>().isDarkMode;
     return TextFormField(
         controller: ctrl,
         validator: validator,
         keyboardType: keyboardType,
+        maxLines: maxLines,
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: context.tr(hint),
@@ -608,6 +624,7 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
   @override
   void dispose() {
     _nomCtrl.dispose();
+    _descriptionCtrl.dispose();
     _prixCtrl.dispose();
     _prixPromoCtrl.dispose();
     _stockCtrl.dispose();

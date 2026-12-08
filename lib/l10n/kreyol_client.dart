@@ -145,4 +145,9 @@ const Map<String, String> kreyolClient = {
   'Vendredi': 'Vandredi',
   'Samedi': 'Samdi',
   'Dimanche': 'Dimanch',
+  // Deskripsyon pwodui (fich detay + fòm vandè).
+  'Description': 'Deskripsyon',
+  'Description du produit': 'Deskripsyon pwodui a',
+  'Ex: Robe en coton, légère, parfaite pour l\'été':
+      'Egz: Wòb koton, lejè, bon pou sezon chalè',
 };

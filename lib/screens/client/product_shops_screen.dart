@@ -12,7 +12,8 @@ import '../../l10n/traduction.dart';
 /// Boutiques proposant un produit — Claudimyr CASSIGNOL
 /// Branch : feature/client-home
 /// Path : lib/screens/client/product_shops_screen.dart
-/// Affiché quand client clique sur un produit populaire depuis l'accueil
+/// Affiché quand le client clique sur un résultat de RECHERCHE (texte ou
+/// photo). Ailleurs, un clic sur un produit ouvre la fiche détail.
 ///
 /// Ekran sa a reponn kesyon "ki boutik ki gen pwodwi sa a ?" : kliyan
 /// klike sou yon pwodwi popilè nan paj akèy la, epi ekran sa a fè yon

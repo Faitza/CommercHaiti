@@ -636,12 +636,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         itemCount: _topProduits.length,
                         itemBuilder: (_, i) => ProductCardWidget(
                           product: _topProduits[i],
-                          // Menm destinasyon ak anvan : lis boutik ki
-                          // vann pwodui sa a.
-                          onTap: () => context.push(
-                            '/client/product-shops',
-                            extra: _topProduits[i].nom,
-                          ),
+                          // Louvri paj detay pwodui a (menm jan ak
+                          // pwodui an pwomosyon yo).
+                          onTap: () => context.push('/client/product',
+                              extra: _topProduits[i]),
                         ),
                       ),
                     const SizedBox(height: 16),
@@ -790,8 +788,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               itemBuilder: (_, i) => _ProduitCard(
                 product: _searchProduits[i],
                 visiteur: widget.visiteur,
-                onTap: () => context.push('/client/product',
-                    extra: _searchProduits[i]),
+                // Rechèch : montre foto pwodui a ak tout boutik ki
+                // genyen l (ProductShopsScreen).
+                onTap: () => context.push('/client/product-shops',
+                    extra: _searchProduits[i].nom),
               ),
             ),
           ),
