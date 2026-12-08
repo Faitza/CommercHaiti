@@ -77,6 +77,10 @@ class _SplashScreenState extends State<SplashScreen>
       // Lecture de la préférence locale indiquant si l'onboarding a déjà
       // été terminé par l'utilisateur (stockée via shared_preferences).
       SharedPreferences.getInstance(),
+      // Relecture de la session gardée sur le téléphone : une personne
+      // déjà connectée va directement à son compte, sans retaper son
+      // email et son mot de passe.
+      context.read<AuthProvider>().pret,
     ]);
     if (!mounted) return;
     final auth = context.read<AuthProvider>();
@@ -88,6 +92,11 @@ class _SplashScreenState extends State<SplashScreen>
     // widget (bonne pratique avec GoRouter/Navigator).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (auth.isLoggedIn && auth.verrouille) {
+        // Déverrouillage par empreinte activé : écran de verrou d'abord.
+        context.go('/verrou');
+        return;
+      }
       if (auth.isLoggedIn) {
         // Utilisateur déjà connecté : direction directe selon son rôle.
         context.go(auth.isSeller ? '/vendor/dashboard' : '/client/home');

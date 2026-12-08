@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_model.dart';
+import '../services/anprent_service.dart';
 import '../services/auth_service.dart';
 import '../services/push_service.dart';
 import '../services/reseau_service.dart';
@@ -41,6 +44,16 @@ class AuthProvider extends ChangeNotifier {
   /// boutique vers l'écran de création (risque de doublon).
   bool _sansBoutique = false;
 
+  /// Terminé quand la session gardée sur le téléphone a été relue au
+  /// démarrage (profil chargé ou personne de connecté). Le splash
+  /// l'attend avant de choisir l'écran suivant.
+  final Completer<void> _pret = Completer<void>();
+
+  /// true quand l'app a été rouverte avec une session existante et que
+  /// l'utilisateur a activé le déverrouillage par empreinte : le routeur
+  /// envoie vers /verrou tant que l'empreinte n'a pas été vérifiée.
+  bool _verrouille = false;
+
   /// Expose l'utilisateur connecté.
   UserModel? get currentUser => _currentUser;
   /// Indique si une opération est en cours.
@@ -63,6 +76,19 @@ class AuthProvider extends ChangeNotifier {
   /// (erreur à l'enregistrement, app fermée avant la fin…). Le routeur
   /// le renvoie vers /create-shop au lieu d'un tableau de bord vide.
   bool get sansBoutique      => _sansBoutique;
+  /// Voir [_verrouille].
+  bool get verrouille        => _verrouille;
+
+  /// Attend la relecture de la session au démarrage (au plus 8 s, pour
+  /// ne jamais bloquer le splash si le réseau ne répond pas).
+  Future<void> get pret => _pret.future
+      .timeout(const Duration(seconds: 8), onTimeout: () {});
+
+  /// Appelé par l'écran de verrou une fois l'empreinte vérifiée.
+  void deverrouiller() {
+    _verrouille = false;
+    notifyListeners();
+  }
 
   /// À la création du provider, on démarre immédiatement l'écoute des
   /// changements de session Supabase.
@@ -77,38 +103,83 @@ class AuthProvider extends ChangeNotifier {
   /// invoqué pour garder _currentUser synchronisé avec la vraie session.
   void _initAuthListener() {
     _authService.authStateChanges.listen((AuthState state) async {
-      if (state.event == AuthChangeEvent.signedIn) {
+      // initialSession : au démarrage de l'app, Supabase relit la session
+      // gardée sur le téléphone (jeton de rafraîchissement). Avant, seul
+      // signedIn était écouté : une personne déjà connectée était donc
+      // vue comme déconnectée à chaque réouverture de l'app et devait
+      // retaper son email et son mot de passe.
+      if (state.event == AuthChangeEvent.initialSession) {
         final uid = state.session?.user.id;
         if (uid != null) {
-          // On va chercher le profil complet (nom, rôle, etc.) dans la
-          // table users, car la session Supabase Auth ne contient que
-          // les infos d'authentification (email, uid), pas le profil
-          // métier de l'application.
-          _currentUser = await _authService.getUserFromDatabase(uid);
-          // Compte bloqué par un administrateur (ex. connexion Google, qui
-          // ne passe pas par AuthService.signIn) : on déconnecte.
-          if (_currentUser?.isBlocked == true) {
-            _currentUser = null;
-            _errorMessage = _parseError(Exception('compte_bloque'));
-            await _authService.signOut();
-            notifyListeners();
-            return;
-          }
-          // Si c'est un vendeur, on résout aussi l'id de sa boutique
-          // (nécessaire pour toutes les requêtes liées à sa boutique).
-          if (_currentUser?.isSeller == true) {
-            await _loadShopId(uid);
-          }
+          await _chargerProfil(uid);
+          // Verrou par empreinte : demandé seulement quand une session
+          // existante est rouverte (pas juste après une connexion).
+          _verrouille =
+              _currentUser != null && await AnprentService.estActive();
           notifyListeners();
         }
+        _marquerPret();
+      } else if (state.event == AuthChangeEvent.signedIn) {
+        final uid = state.session?.user.id;
+        if (uid != null) {
+          // Profil absent (nouveau compte Google pas encore complété) :
+          // on ne remet pas à null un profil que l'app vient de créer.
+          final profil = await _authService.getUserFromDatabase(uid);
+          if (profil == null) {
+            _marquerPret();
+            return;
+          }
+          await _appliquerProfil(profil);
+          notifyListeners();
+        }
+        _marquerPret();
       } else if (state.event == AuthChangeEvent.signedOut) {
         // Déconnexion : on réinitialise tout l'état utilisateur.
         _currentUser = null;
         _shopId = null;
         _sansBoutique = false;
+        _verrouille = false;
         notifyListeners();
+        _marquerPret();
       }
     });
+  }
+
+  /// Charge le profil métier (table users) d'un uid et l'applique.
+  Future<void> _chargerProfil(String uid) async {
+    // On va chercher le profil complet (nom, rôle, etc.) dans la
+    // table users, car la session Supabase Auth ne contient que
+    // les infos d'authentification (email, uid), pas le profil
+    // métier de l'application.
+    final profil = await _authService.getUserFromDatabase(uid);
+    if (profil == null) {
+      _currentUser = null;
+      return;
+    }
+    await _appliquerProfil(profil);
+  }
+
+  /// Applique un profil chargé : refuse un compte bloqué, et pour un
+  /// vendeur résout aussi l'id de sa boutique.
+  Future<void> _appliquerProfil(UserModel profil) async {
+    // Compte bloqué par un administrateur (ex. connexion Google, qui
+    // ne passe pas par AuthService.signIn) : on déconnecte.
+    if (profil.isBlocked) {
+      _currentUser = null;
+      _errorMessage = _parseError(Exception('compte_bloque'));
+      await _authService.signOut();
+      return;
+    }
+    _currentUser = profil;
+    // Si c'est un vendeur, on résout aussi l'id de sa boutique
+    // (nécessaire pour toutes les requêtes liées à sa boutique).
+    if (profil.isSeller) {
+      await _loadShopId(profil.id);
+    }
+  }
+
+  void _marquerPret() {
+    if (!_pret.isCompleted) _pret.complete();
   }
 
   /// Résout shops.id du vendeur connecté depuis shops.proprietaire_id.
@@ -258,19 +329,67 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ── Connexion Google ──
-  /// Lance le flux de connexion via Google (OAuth). Ne renvoie rien
-  /// directement : la mise à jour de _currentUser se fait via
-  /// _initAuthListener() qui réagira à l'événement signedIn une fois le
-  /// flux OAuth terminé côté Supabase.
-  Future<void> signInWithGoogle() async {
+  /// Connexion avec Google. Sur téléphone, la fenêtre de choix du compte
+  /// Google s'ouvre dans l'app (pas de navigateur). Résultat :
+  ///  - [ResultatGoogle.connecte] : profil trouvé, utilisateur connecté ;
+  ///  - [ResultatGoogle.profilACompleter] : premier passage avec ce compte
+  ///    Google, il faut demander le téléphone (et l'adresse pour un
+  ///    client) puis appeler [completerProfilGoogle] ;
+  ///  - [ResultatGoogle.annule] : la personne a fermé la fenêtre Google ;
+  ///  - [ResultatGoogle.erreur] : voir [errorMessage].
+  Future<ResultatGoogle> signInWithGoogle() async {
+    if (_isLoading) return ResultatGoogle.annule;
     _setLoading(true);
     _clearError();
     try {
-      await _authService.signInWithGoogle();
+      final user = await _authService.signInWithGoogle();
+      // Web : la page se recharge après Google, l'écoute de session
+      // (_initAuthListener) termine la connexion.
+      if (user == null) return ResultatGoogle.annule;
+      final profil = await _authService.getUserFromDatabase(user.id);
+      if (profil == null) return ResultatGoogle.profilACompleter;
+      await _appliquerProfil(profil);
+      notifyListeners();
+      if (_currentUser == null) return ResultatGoogle.erreur; // bloqué
+      return ResultatGoogle.connecte;
+    } catch (e) {
+      if (e.toString().contains('google_annule')) return ResultatGoogle.annule;
+      debugPrint('AuthProvider error: $e');
+      _errorMessage = _parseError(e);
+      notifyListeners();
+      return ResultatGoogle.erreur;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Premier passage avec Google : crée la ligne public.users (même id
+  /// que le compte Supabase Auth) avec le nom et l'email venant de
+  /// Google, plus le téléphone et l'adresse saisis dans l'app.
+  Future<bool> completerProfilGoogle({
+    required String role,
+    required String telephone,
+    String? adresse,
+  }) async {
+    if (_isLoading) return false;
+    _setLoading(true);
+    _clearError();
+    try {
+      _currentUser = await _authService.creerProfilGoogle(
+        role: role,
+        telephone: telephone,
+        adresse: adresse,
+      );
+      if (_currentUser?.isSeller == true) {
+        await _loadShopId(_currentUser!.id);
+      }
+      notifyListeners();
+      return _currentUser != null;
     } catch (e) {
       debugPrint('AuthProvider error: $e');
       _errorMessage = _parseError(e);
       notifyListeners();
+      return false;
     } finally {
       _setLoading(false);
     }
@@ -296,6 +415,7 @@ class AuthProvider extends ChangeNotifier {
     _currentUser = null;
     _shopId = null;
     _sansBoutique = false;
+    _verrouille = false;
     notifyListeners();
   }
 
@@ -342,6 +462,8 @@ class AuthProvider extends ChangeNotifier {
   /// message générique plutôt que d'exposer le détail technique brut.
   String _parseError(dynamic e) {
     final msg = e.toString();
+    if (msg.contains('google_pas_configure'))
+      return traduire('La connexion Google n\'est pas encore configurée');
     if (msg.contains('compte_bloque'))
       return traduire('Votre compte a été bloqué par l\'administration CommercHaiti');
     if (msg.contains('Invalid login credentials'))
@@ -360,3 +482,6 @@ class AuthProvider extends ChangeNotifier {
     return messageErreur(e);
   }
 }
+
+/// Résultat de [AuthProvider.signInWithGoogle].
+enum ResultatGoogle { connecte, profilACompleter, annule, erreur }

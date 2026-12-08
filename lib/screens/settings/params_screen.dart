@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../constants/app_colors.dart';
 import '../../l10n/langue_selecteur.dart';
+import '../../widgets/anprent_parametre_tile.dart';
 import '../../l10n/traduction.dart';
 
 /// Paramètres Client — Falexson MERCIVAL
@@ -307,6 +308,7 @@ class _ParamsScreenState extends State<ParamsScreen> {
                 _sectionTitle('Sécurité', isDark),
                 _item(Icons.lock_outline, 'Changer le mot de passe', null,
                     () => _changerMotDePasse(context), isDark),
+                AnprentParametreTile(isDark: isDark),
                 const Divider(),
 
                 _sectionTitle('À propos', isDark),
