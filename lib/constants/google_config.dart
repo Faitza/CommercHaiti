@@ -13,7 +13,8 @@
 /// ID client OAuth de type « Application Web » (se termine par
 /// .apps.googleusercontent.com). Le même ID est collé dans Supabase :
 /// Authentication > Sign In / Providers > Google > Client IDs.
-const String kGoogleWebClientId = '';
+const String kGoogleWebClientId =
+    '488334194769-o71pssg5dp1dtpb2rn9rpi4024qgrjpk.apps.googleusercontent.com';
 
 /// ID client OAuth de type « iOS » (seulement pour une version iPhone).
 const String kGoogleIosClientId = '';
