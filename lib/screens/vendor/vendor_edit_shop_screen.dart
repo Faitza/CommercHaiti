@@ -8,6 +8,7 @@ import '../../services/storage_service.dart';
 import '../../models/shop_model.dart';
 import '../../providers/theme_provider.dart';
 import '../../constants/app_colors.dart';
+import '../../services/valeurs_partagees_service.dart';
 import '../../widgets/categories_boutique_widget.dart';
 import '../../widgets/horaire_boutique_widget.dart';
 import '../../widgets/zones_livraison_selecteur.dart';
@@ -55,8 +56,10 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
 
   TextEditingController _fraisCtrl(String zone) =>
       _fraisCtrls.putIfAbsent(zone, () => TextEditingController());
-  // Catégories vendues cochées par le vendeur.
+  // Catégories vendues choisies par le vendeur.
   List<String> _categoriesSelectionnees = [];
+  // Sous-catégories choisies, par catégorie (optionnel).
+  Map<String, List<String>> _sousCategories = {};
   // Horaire (heures + jours de travail), enregistré avec le formulaire.
   TimeOfDay? _ouverture;
   TimeOfDay? _fermeture;
@@ -112,6 +115,7 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
               z.frais > 0 ? z.frais.toStringAsFixed(0) : '';
         }
         _categoriesSelectionnees = List<String>.from(row.categories);
+        _sousCategories = Map<String, List<String>>.from(row.sousCategories);
         _isLoading = false;
       });
     } catch (_) {
@@ -246,7 +250,19 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
           };
         }).toList(),
         'categories': _categoriesSelectionnees,
+        // Envoyé seulement s'il a changé : ce formulaire continue de
+        // marcher tant que migration_valeurs_partagees.sql n'a pas été
+        // exécutée.
+        if (!_memesSousCategories(_sousCategories, _shop!.sousCategories))
+          'sous_categories': _sousCategories,
       });
+      // Les zones / catégories / sous-catégories écrites à la main sont
+      // proposées ensuite aux autres vendeurs. Non bloquant.
+      await ValeursPartageesService.enregistrer(
+        zones: _zonesSelectionnees,
+        categories: _categoriesSelectionnees,
+        sousCategories: _sousCategories,
+      );
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -258,6 +274,18 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  static bool _memesSousCategories(
+      Map<String, List<String>> a, Map<String, List<String>> b) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      final autre = b[e.key];
+      if (autre == null || autre.join('\u0000') != e.value.join('\u0000')) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -416,8 +444,9 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
                           onJoursChanged: (l) => setState(() => _jours = l),
                         ),
                         const SizedBox(height: 16),
-                        // Zones de livraison : menu déroulant de la liste
-                        // (Zones.toutes) + champ "Autre zone" à écrire.
+                        // Zones de livraison : menu déroulant (zones de
+                        // l'app + zones ajoutées par d'autres vendeurs) +
+                        // champ "Autre zone" à écrire.
                         Text(context.tr('Zones de livraison *'),
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 8),
@@ -466,8 +495,9 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
                             ),
                         ],
                         const SizedBox(height: 16),
-                        // Catégories vendues (cases à cocher) : limitent
-                        // les catégories proposées à l'ajout d'un produit.
+                        // Catégories vendues + sous-catégories (menus
+                        // déroulants + champ "Autre") : limitent les choix
+                        // proposés à l'ajout d'un produit.
                         Text(context.tr('Catégories vendues *'),
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 8),
@@ -476,6 +506,9 @@ class _VendorEditShopScreenState extends State<VendorEditShopScreen> {
                           isDark: isDark,
                           onChanged: (l) =>
                               setState(() => _categoriesSelectionnees = l),
+                          sousCategories: _sousCategories,
+                          onSousCategoriesChanged: (m) =>
+                              setState(() => _sousCategories = m),
                         ),
                         const SizedBox(height: 32),
                         // Bouton "Enregistrer" — désactivé pendant la

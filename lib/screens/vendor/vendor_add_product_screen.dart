@@ -51,6 +51,8 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
   // (`shops.categories`), chargées dans initState. Toutes les catégories
   // en repli si la boutique n'en a encore choisi aucune.
   List<String> _categoriesBoutique = Categories.toutes;
+  // Sous-catégories choisies par la boutique, par catégorie.
+  Map<String, List<String>> _sousCategoriesBoutique = {};
 
   // URLs des photos déjà téléversées (max 4), tailles et couleurs
   // sélectionnées par le vendeur (listes vides = optionnel).
@@ -72,8 +74,11 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
     final shopId = context.read<AuthProvider>().shopId;
     if (shopId == null) return;
     final shop = await _db.getShop(shopId);
-    if (!mounted || shop == null || shop.categories.isEmpty) return;
-    setState(() => _categoriesBoutique = shop.categories);
+    if (!mounted || shop == null) return;
+    setState(() {
+      if (shop.categories.isNotEmpty) _categoriesBoutique = shop.categories;
+      _sousCategoriesBoutique = shop.sousCategories;
+    });
   }
 
   final List<String> _taillesDisponibles = ['XS','S','M','L','XL','XXL'];
@@ -349,6 +354,7 @@ class _VendorAddProductScreenState extends State<VendorAddProductScreen> {
               // sous-catégorie dépendante, toutes deux obligatoires.
               CategorieDropdownsWidget(
                 categoriesAutorisees: _categoriesBoutique,
+                sousCategoriesBoutique: _sousCategoriesBoutique,
                 categorie: _categorie,
                 sousCategorie: _sousCategorie,
                 isDark: isDark,

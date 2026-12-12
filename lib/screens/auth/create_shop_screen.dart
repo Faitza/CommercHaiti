@@ -9,6 +9,7 @@ import '../../l10n/traduction.dart';
 import '../../services/database_service.dart';
 import '../../services/storage_service.dart';
 import '../../models/shop_model.dart';
+import '../../services/valeurs_partagees_service.dart';
 import '../../widgets/categories_boutique_widget.dart';
 import '../../widgets/horaire_boutique_widget.dart';
 import '../../widgets/zones_livraison_selecteur.dart';
@@ -68,8 +69,10 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
   String? _logoUrl;
   // Zones de livraison sélectionnées par le vendeur (au moins une requise).
   final List<String> _zonesSelectionnees = [];
-  // Catégories vendues cochées par le vendeur (au moins une requise).
+  // Catégories vendues choisies par le vendeur (au moins une requise).
   List<String> _categoriesSelectionnees = [];
+  // Sous-catégories choisies, par catégorie (optionnel).
+  Map<String, List<String>> _sousCategories = {};
   // Horaire : pré-rempli 08:00 → 18:00, Lundi → Samedi, modifiable.
   TimeOfDay? _ouverture = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay? _fermeture = const TimeOfDay(hour: 18, minute: 0);
@@ -179,6 +182,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
       zonesLivraison: _zonesSelectionnees.map((z) =>
           ZoneLivraison(zone: z, delaiMin: 20, delaiMax: 45)).toList(),
       categories: _categoriesSelectionnees,
+      sousCategories: _sousCategories,
       horaireOuverture: HoraireBoutiqueWidget.versTexte(_ouverture),
       horaireFermeture: HoraireBoutiqueWidget.versTexte(_fermeture),
       joursOuverture: _jours,
@@ -187,6 +191,13 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
 
     try {
       await _db.createShop(shop);
+      // Les zones / catégories / sous-catégories écrites à la main sont
+      // proposées ensuite aux autres vendeurs. Non bloquant.
+      await ValeursPartageesService.enregistrer(
+        zones: _zonesSelectionnees,
+        categories: _categoriesSelectionnees,
+        sousCategories: _sousCategories,
+      );
       // Nouveau vendeur : le code boutique est aussi gardé dans son profil
       // (users.shop_code). Non bloquant : la boutique est déjà créée.
       if (widget.shopCode.isEmpty) {
@@ -370,17 +381,20 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Catégories vendues
-              // Cases à cocher (multi-sélection) : limitent ensuite les
-              // catégories proposées à l'ajout d'un produit.
+              // Catégories vendues + sous-catégories
+              // Menus déroulants + champ "Autre" : limitent ensuite les
+              // choix proposés à l'ajout d'un produit.
               _label('Catégories vendues *'),
-              Text(context.tr('Cochez les catégories de produits que vous vendez'),
+              Text(context.tr('Choisissez les catégories de produits que vous vendez, puis leurs sous-catégories'),
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondaryFor(_isDark))),
               const SizedBox(height: 12),
               CategoriesBoutiqueWidget(
                 selection: _categoriesSelectionnees,
                 isDark: _isDark,
                 onChanged: (l) => setState(() => _categoriesSelectionnees = l),
+                sousCategories: _sousCategories,
+                onSousCategoriesChanged: (m) =>
+                    setState(() => _sousCategories = m),
               ),
               const SizedBox(height: 24),
 

@@ -53,6 +53,8 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
   // Catégories proposées : celles de la boutique (`shops.categories`),
   // toutes les catégories en repli si la boutique n'en a choisi aucune.
   List<String> _categoriesBoutique = Categories.toutes;
+  // Sous-catégories choisies par la boutique, par catégorie.
+  Map<String, List<String>> _sousCategoriesBoutique = {};
 
   // Produit chargé depuis Supabase — utilisé notamment pour connaître son
   // `shopId` lors des uploads de nouvelles photos.
@@ -106,6 +108,7 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
         if (shop != null && shop.categories.isNotEmpty) {
           _categoriesBoutique = shop.categories;
         }
+        if (shop != null) _sousCategoriesBoutique = shop.sousCategories;
         // On copie les listes (List<String>.from) plutôt que de
         // référencer directement celles du modèle, pour pouvoir les
         // modifier librement dans cet écran sans altérer `_product`.
@@ -417,6 +420,7 @@ class _VendorEditProductScreenState extends State<VendorEditProductScreen> {
                         // puis sous-catégorie dépendante.
                         CategorieDropdownsWidget(
                           categoriesAutorisees: _categoriesBoutique,
+                          sousCategoriesBoutique: _sousCategoriesBoutique,
                           categorie: _categorie,
                           sousCategorie: _sousCategorie,
                           isDark: isDark,
