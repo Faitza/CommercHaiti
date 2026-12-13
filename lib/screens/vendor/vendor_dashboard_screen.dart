@@ -14,6 +14,8 @@ import '../../providers/theme_provider.dart';
 import '../../constants/app_colors.dart';
 import '../../widgets/bottom_nav_item.dart';
 import '../../services/recherche_photo_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'vendor_abonnement_screen.dart' show dateCourte;
 
 /// Vendor Dashboard Screen — Faitza COLAS
 /// Path : lib/screens/vendor/vendor_dashboard_screen.dart
@@ -51,6 +53,10 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
   // Infos de la boutique du vendeur (nom, logo, statut ouvert/fermé),
   // chargées séparément des statistiques produits.
   ShopModel? _shop;
+  // Résumé de l'abonnement (fonction mon_abonnement, voir
+  // supabase/migration_abonnement.sql). null tant que non chargé, ou si
+  // la migration n'est pas encore appliquée : aucun bandeau alors.
+  Map<String, dynamic>? _abonnement;
 
   @override
   void initState() {
@@ -59,6 +65,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
     // infos de la boutique dès l'ouverture de l'écran.
     _loadStats();
     _loadShop();
+    _loadAbonnement();
     // Recherche par photo : complète en arrière-plan les empreintes des
     // produits qui n'en ont pas encore (produits créés avant cette
     // fonctionnalité, ou dont le calcul a échoué hors connexion).
@@ -90,6 +97,17 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
     if (shopId == null) return;
     final shop = await _db.getShop(shopId);
     if (mounted) setState(() => _shop = shop);
+  }
+
+  /// Charge l'état de l'abonnement de la boutique. Une erreur (ex. :
+  /// migration_abonnement.sql pas encore exécutée) est ignorée.
+  Future<void> _loadAbonnement() async {
+    try {
+      final abo = await Supabase.instance.client.rpc('mon_abonnement');
+      if (mounted && abo != null) {
+        setState(() => _abonnement = Map<String, dynamic>.from(abo));
+      }
+    } catch (_) {}
   }
 
   /// Recharge les trois listes de statistiques (stock bas, Top5, Flop5)
@@ -150,6 +168,11 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
               onTap: () {
             Navigator.pop(context);
             context.push('/vendor/livreurs');
+          }),
+          DrawerMenuItem(Icons.workspace_premium_outlined, context.tr('Abonnement'),
+              onTap: () {
+            Navigator.pop(context);
+            context.push('/vendor/abonnement').then((_) => _loadAbonnement());
           }),
           DrawerMenuItem(Icons.local_offer_outlined, context.tr('Promotions')),
           DrawerMenuItem(Icons.star_border, context.tr('Avis'), onTap: () {
@@ -299,7 +322,10 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
               // Tirer vers le bas relance `_loadStats` pour rafraîchir
               // manuellement stock bas / Top5 / Flop5 (les commandes,
               // elles, sont déjà à jour en temps réel via le stream).
-              onRefresh: _loadStats,
+              onRefresh: () async {
+                _loadAbonnement();
+                await _loadStats();
+              },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(14),
@@ -311,6 +337,9 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                     // suspendue), les clients ne la voient pas.
                     if (_shop != null && _shop!.statutValidation != 'approuvee')
                       _bandeauValidation(_shop!.statutValidation),
+                    // Bandeau d'abonnement : fin proche (7 jours ou
+                    // moins), période de grâce ou boutique cachée.
+                    if (_bandeauAbonnementVisible) _bandeauAbonnement(),
                     // Section "Commandes en attente" : liste des commandes
                     // dont le vendeur doit encore accepter ou refuser la
                     // demande. Le badge affiche leur nombre.
@@ -734,6 +763,58 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           ),
         ),
       ]),
+    );
+  }
+
+  bool get _bandeauAbonnementVisible {
+    final abo = _abonnement;
+    if (abo == null) return false;
+    final etat = abo['etat'];
+    if (etat == 'grace' || etat == 'expire') return true;
+    final fin = DateTime.tryParse(abo['abonnement_fin'] ?? '');
+    return etat == 'actif' &&
+        fin != null &&
+        fin.difference(DateTime.now()).inDays <= 7;
+  }
+
+  /// Bandeau d'abonnement ; un appui ouvre l'écran « Abonnement ».
+  Widget _bandeauAbonnement() {
+    final abo = _abonnement!;
+    final etat = abo['etat'];
+    final cachee = etat == 'expire' && abo['masquage_auto'] == true;
+    final fin = DateTime.tryParse(abo['abonnement_fin'] ?? '');
+    final finGrace = DateTime.tryParse(abo['fin_grace'] ?? '');
+    final String texte;
+    if (cachee) {
+      texte = context.tr('Abonnement expiré : votre boutique est cachée aux clients. '
+          'Touchez ici pour payer.');
+    } else if (etat == 'actif') {
+      texte = context.tr('Votre abonnement se termine le {date}. Touchez ici pour payer.',
+          {'date': fin == null ? '' : dateCourte(fin)});
+    } else {
+      texte = abo['masquage_auto'] == true && finGrace != null
+          ? context.tr('Abonnement expiré : payez avant le {date} pour que votre '
+              'boutique reste visible. Touchez ici.', {'date': dateCourte(finGrace)})
+          : context.tr('Abonnement expiré. Touchez ici pour payer.');
+    }
+    return GestureDetector(
+      onTap: () => context.push('/vendor/abonnement').then((_) => _loadAbonnement()),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cachee ? const Color(0xFFFDEAEA) : const Color(0xFFFFF4E0),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Icon(cachee ? Icons.block : Icons.workspace_premium_outlined,
+              color: cachee ? const Color(0xFFE63946) : const Color(0xFFF5A623)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(texte, style: const TextStyle(fontSize: 12))),
+          const Icon(Icons.chevron_right, size: 18),
+        ]),
+      ),
     );
   }
 

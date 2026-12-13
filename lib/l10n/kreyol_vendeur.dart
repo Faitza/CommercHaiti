@@ -147,4 +147,57 @@ const Map<String, String> kreyolVendeur = {
   'Beauté': 'Bote',
   'Maison': 'Kay',
   'Services': 'Sèvis',
+  // Abonnement (vendor_abonnement_screen.dart, tableau de bord)
+  'Abonnement': 'Abònman',
+  'Aucune boutique trouvée.': 'Pa jwenn boutik ou.',
+  'Historique des paiements': 'Istorik peman yo',
+  'Abonnement actif': 'Abònman an aktif',
+  'Payé jusqu\'au {date} ({n} jours restants).': 'Peye jiska {date} (rete {n} jou).',
+  'Abonnement expiré': 'Abònman an fini',
+  'Payez avant le {date}, sinon votre boutique sera cachée aux clients.':
+      'Peye anvan {date}, sinon kliyan yo p ap wè boutik ou ankò.',
+  'Votre abonnement a expiré le {date}. Pensez à payer.':
+      'Abònman ou fini {date}. Pa bliye peye.',
+  'Votre boutique est cachée aux clients jusqu\'au paiement.':
+      'Kliyan yo pa wè boutik ou jiskaske ou peye.',
+  'Période gratuite': 'Peryòd gratis',
+  'Votre période gratuite commencera quand la boutique sera approuvée.':
+      'Peryòd gratis ou a ap kòmanse lè admin lan apwouve boutik la.',
+  'Banque': 'Bank',
+  '{usd} \$ US / mois': '{usd} \$ US pa mwa',
+  'environ {htg} HTG (taux : 1 \$ = {taux} HTG)': 'apeprè {htg} HTG (to : 1 \$ = {taux} HTG)',
+  'Où envoyer le paiement': 'Ki kote pou voye lajan an',
+  'Contactez CommercHaiti pour savoir où payer.': 'Kontakte CommercHaiti pou konnen ki kote pou peye.',
+  'Copié': 'Kopye',
+  'Paiement de {n} mois (référence {ref}) en attente de vérification par CommercHaiti.':
+      'Peman {n} mwa (referans {ref}) ap tann CommercHaiti verifye l.',
+  'J\'ai payé': 'Mwen peye',
+  'Nombre de mois': 'Konbyen mwa',
+  '{n} mois': '{n} mwa',
+  'Mode de paiement': 'Kijan ou peye',
+  'Virement bancaire': 'Virman labank',
+  'Espèces': 'Kach',
+  'Numéro du reçu': 'Nimewo resi a',
+  'Numéro de transaction': 'Nimewo tranzaksyon an',
+  'Total : {usd} \$ US (environ {htg} HTG)': 'Total : {usd} \$ US (apeprè {htg} HTG)',
+  'Envoyer le paiement': 'Voye peman an',
+  'Confirmé': 'Konfime',
+  'Refusé': 'Refize',
+  '{n} mois · {usd} \$ US · {mode}': '{n} mwa · {usd} \$ US · {mode}',
+  'Réf. {ref}': 'Ref. {ref}',
+  'Note : {note}': 'Nòt : {note}',
+  'Saisissez le numéro de transaction (au moins 4 caractères).':
+      'Antre nimewo tranzaksyon an (omwen 4 karaktè).',
+  'Paiement envoyé. Un administrateur va le vérifier.':
+      'Peman an voye. Yon admin ap verifye l.',
+  'Un paiement est déjà en attente de vérification.':
+      'Gen yon peman k ap tann verifikasyon deja.',
+  'Envoi impossible. Réessayez.': 'Pa t ka voye l. Eseye ankò.',
+  'Abonnement expiré : votre boutique est cachée aux clients. Touchez ici pour payer.':
+      'Abònman an fini : kliyan yo pa wè boutik ou. Peze la a pou peye.',
+  'Votre abonnement se termine le {date}. Touchez ici pour payer.':
+      'Abònman ou fini {date}. Peze la a pou peye.',
+  'Abonnement expiré : payez avant le {date} pour que votre boutique reste visible. Touchez ici.':
+      'Abònman an fini : peye anvan {date} pou kliyan yo kontinye wè boutik ou. Peze la a.',
+  'Abonnement expiré. Touchez ici pour payer.': 'Abònman an fini. Peze la a pou peye.',
 };
