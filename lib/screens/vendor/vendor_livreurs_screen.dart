@@ -109,8 +109,10 @@ class _VendorLivreursScreenState extends State<VendorLivreursScreen> {
 
     final nom = nomCtrl.text.trim();
     final telephone = telCtrl.text.trim();
-    nomCtrl.dispose();
-    telCtrl.dispose();
+    // Pas de dispose() ici : la boîte de dialogue joue encore son
+    // animation de fermeture et lit toujours ces contrôleurs. Les libérer
+    // maintenant provoquait « TextEditingController was used after being
+    // disposed » puis une cascade d'erreurs d'affichage.
     if (ok != true || !mounted) return;
 
     try {
