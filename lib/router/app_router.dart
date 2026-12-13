@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 
 // Auth screens
 import '../screens/auth/splash_screen.dart';
+import '../screens/auth/verrou_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
 import '../screens/auth/role_selection_screen.dart';
 import '../screens/auth/auth_screen.dart';
@@ -126,6 +127,19 @@ class AppRouter {
           final isSeller = auth.isSeller;
           final path = state.uri.path;
 
+          // Verrou par empreinte : app rouverte avec une session gardée et
+          // option activée → l'empreinte est demandée avant tout écran du
+          // compte (même ouvert par un lien produit ou une notification).
+          // Le splash reste affiché ses 5 secondes avant.
+          if (isLoggedIn && auth.verrouille) {
+            if (path == '/verrou' || path == '/splash') return null;
+            return '/verrou';
+          }
+          if (path == '/verrou' && !auth.verrouille) {
+            if (!isLoggedIn) return '/role-selection';
+            return isSeller ? '/vendor/dashboard' : '/client/home';
+          }
+
           // Pa konekte → pa ka al sou pages proteje
           // Eksepsyon (BF-010) : vizitè ka navige librem an nan boutik/kategori/pwodui
           // san kont, men pa ka rive nan panyen/komann/kreye-boutik/accueil pèsonalize.
@@ -227,6 +241,10 @@ class AppRouter {
           GoRoute(
             path: '/splash',
             builder: (_, __) => const SplashScreen(),
+          ),
+          GoRoute(
+            path: '/verrou',
+            builder: (_, __) => const VerrouScreen(),
           ),
           GoRoute(
             path: '/onboarding',

@@ -9,6 +9,7 @@ import '../../models/shop_model.dart';
 import '../../constants/app_colors.dart';
 import '../../widgets/horaire_boutique_widget.dart';
 import '../../l10n/langue_selecteur.dart';
+import '../../widgets/anprent_parametre_tile.dart';
 import '../../l10n/traduction.dart';
 
 /// Paramètres Vendeur — Falexson MERCIVAL
@@ -396,6 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _sectionTitle('Sécurité', isDark),
                 _item(Icons.lock_outline, 'Changer le mot de passe', null,
                     () => _changerMotDePasse(context), isDark),
+                AnprentParametreTile(isDark: isDark),
                 const Divider(),
 
                 _sectionTitle('À propos', isDark),

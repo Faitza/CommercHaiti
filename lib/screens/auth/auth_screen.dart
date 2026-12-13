@@ -189,6 +189,100 @@ class _AuthScreenState extends State<AuthScreen>
     }
   }
 
+  // « Continuer avec Google ». Si ce compte Google se connecte pour la
+  // première fois, on demande le téléphone (et l'adresse pour un client)
+  // avant de créer le profil, comme à l'inscription par email.
+  Future<void> _google() async {
+    final auth = context.read<AuthProvider>();
+    final resultat = await auth.signInWithGoogle();
+    if (!mounted) return;
+    switch (resultat) {
+      case ResultatGoogle.connecte:
+        context.go(auth.isSeller ? '/vendor/dashboard' : '/client/home');
+      case ResultatGoogle.profilACompleter:
+        await _completerProfilGoogle();
+      case ResultatGoogle.erreur:
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(auth.errorMessage ?? traduire('Erreur connexion')),
+          backgroundColor: const Color(0xFFE63946),
+        ));
+      case ResultatGoogle.annule:
+        break;
+    }
+  }
+
+  Future<void> _completerProfilGoogle() async {
+    final auth = context.read<AuthProvider>();
+    final formKey = GlobalKey<FormState>();
+    final telCtrl = TextEditingController();
+    final adresseCtrl = TextEditingController();
+    final valide = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('Encore une étape')),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(ctx.tr('Ajoutez votre téléphone pour que les vendeurs et les clients puissent vous joindre.')),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: telCtrl,
+                keyboardType: TextInputType.phone,
+                validator: _valTel,
+                decoration: InputDecoration(
+                    labelText: ctx.tr('Téléphone'), hintText: '+509 XXXX XXXX'),
+              ),
+              if (!isVendeur)
+                TextFormField(
+                  controller: adresseCtrl,
+                  validator: _valAdresse,
+                  decoration: InputDecoration(labelText: ctx.tr('Adresse')),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('Annuler')),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: Text(ctx.tr('Continuer')),
+          ),
+        ],
+      ),
+    );
+    final telephone = telCtrl.text.trim();
+    final adresse = adresseCtrl.text.trim();
+    if (!mounted) return;
+    if (valide != true) {
+      // Abandon : on ne laisse pas un compte connecté sans profil.
+      await auth.signOut();
+      return;
+    }
+    final ok = await auth.completerProfilGoogle(
+      role: widget.role == 'seller' ? 'seller' : 'customer',
+      telephone: telephone,
+      adresse: isVendeur ? null : adresse,
+    );
+    if (!mounted) return;
+    if (ok) {
+      context.go(isVendeur ? '/create-shop' : '/client/home');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(auth.errorMessage ?? traduire('Erreur inscription')),
+        backgroundColor: const Color(0xFFE63946),
+      ));
+      await auth.signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // `watch` (et non `read`) car ce widget doit se reconstruire quand
@@ -472,7 +566,7 @@ class _AuthScreenState extends State<AuthScreen>
           color: Color(0xFF4285F4))),
       label: Text(context.tr('Continuer avec Google'),
           style: TextStyle(color: AppColors.textPrimaryFor(_isDark), fontSize: 14)),
-      onPressed: auth.isLoading ? null : () => auth.signInWithGoogle(),
+      onPressed: auth.isLoading ? null : _google,
     ),
   );
 

@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>CommercHaiti utilise Face ID pour ouvrir votre compte en toute sécurité.</string>
 </dict>
 </plist>

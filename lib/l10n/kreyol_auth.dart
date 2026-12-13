@@ -201,4 +201,23 @@ const Map<String, String> kreyolAuth = {
   'Il y a {n} j': 'Sa gen {n} jou',
   'Tout marquer lu': 'Make tout kòm li',
   'Aucune notification pour le moment': 'Pa gen notifikasyon pou kounye a',
+  // ── Connexion Google et empreinte ──
+  'La connexion Google n\'est pas encore configurée':
+      'Koneksyon ak Google poko konfigire',
+  'Encore une étape': 'Yon dènye etap',
+  'Ajoutez votre téléphone pour que les vendeurs et les clients puissent vous joindre.':
+      'Mete nimewo telefòn ou pou machann ak kliyan ka jwenn ou.',
+  'Adresse': 'Adrès',
+  'Confirmez que c\'est bien vous pour ouvrir CommercHaiti':
+      'Konfime se ou menm pou louvri CommercHaiti',
+  'Utilisez votre empreinte pour ouvrir votre compte':
+      'Sèvi ak anprent ou pou louvri kont ou',
+  'Déverrouiller': 'Debloke',
+  'Se connecter avec un autre compte': 'Konekte ak yon lòt kont',
+  'Déverrouiller avec l\'empreinte': 'Debloke ak anprent',
+  'Demandée à chaque ouverture de l\'app':
+      'App la ap mande l chak fwa ou louvri l',
+  'Empreinte activée : elle sera demandée à chaque ouverture de l\'app':
+      'Anprent aktive : app la ap mande l chak fwa ou louvri l',
+  'Empreinte désactivée': 'Anprent dezaktive',
 };

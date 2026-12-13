@@ -1,5 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../constants/google_config.dart';
 import '../models/user_model.dart';
 
 /// Service authentification Supabase — Falexson MERCIVAL
@@ -82,32 +85,100 @@ class AuthService {
   }
 
   // ── Connexion Google ──
-  // Sur le web, Supabase redirige automatiquement vers l'URL courante —
-  // le schéma personnalisé io.supabase.commerchaiti:// n'existe que sur
-  // mobile (Android/iOS) et casse l'authentification si utilisé sur web.
-  /// Lance le flux OAuth Google (`signInWithOAuth`) : Supabase ouvre une
-  /// page Google de connexion puis redirige l'utilisateur vers
-  /// `redirectTo` une fois authentifié. Sur mobile, ce paramètre est un
-  /// "deep link" custom (schéma d'URL propre à l'app) qui permet à
-  /// l'application de reprendre la main après la redirection ; sur le web
-  /// on laisse `redirectTo` à `null` pour que Supabase utilise l'URL
-  /// courante du navigateur automatiquement (le deep link mobile n'a pas
-  /// de sens dans un navigateur).
-  Future<void> signInWithGoogle() async {
+  /// Connexion Google.
+  ///
+  /// Téléphone (Android/iOS) : google_sign_in ouvre la fenêtre de choix
+  /// du compte Google DANS l'app, puis le jeton d'identité Google est
+  /// donné à Supabase (`signInWithIdToken`), qui crée ou retrouve le
+  /// compte. Retourne l'utilisateur Supabase Auth connecté.
+  ///
+  /// Web : redirection classique vers Google (`signInWithOAuth`) ; la
+  /// page se recharge ensuite, donc cette méthode retourne null et c'est
+  /// l'écoute de session d'AuthProvider qui termine la connexion.
+  ///
+  /// Les identifiants Google sont dans lib/constants/google_config.dart.
+  Future<User?> signInWithGoogle() async {
     try {
-      await _supabase.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'io.supabase.commerchaiti://login-callback/',
+      if (kIsWeb) {
+        await _supabase.auth.signInWithOAuth(OAuthProvider.google);
+        return null;
+      }
+      final iosClientId =
+          defaultTargetPlatform == TargetPlatform.iOS ? kGoogleIosClientId : '';
+      if (kGoogleWebClientId.isEmpty ||
+          (defaultTargetPlatform == TargetPlatform.iOS && iosClientId.isEmpty)) {
+        throw Exception('google_pas_configure');
+      }
+      final google = GoogleSignIn.instance;
+      if (!_googleInitialise) {
+        await google.initialize(
+          // ID client « Application Web » : c'est le même que celui
+          // collé dans Supabase (Authentication > Providers > Google).
+          serverClientId: kGoogleWebClientId,
+          clientId: iosClientId.isEmpty ? null : iosClientId,
+        );
+        _googleInitialise = true;
+      }
+      final GoogleSignInAccount compte;
+      try {
+        compte = await google.authenticate();
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled ||
+            e.code == GoogleSignInExceptionCode.interrupted) {
+          throw Exception('google_annule');
+        }
+        rethrow;
+      }
+      final idToken = compte.authentication.idToken;
+      if (idToken == null) throw Exception('google_pas_de_jeton');
+      final response = await _supabase.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
       );
+      return response.user;
     } on AuthException catch (e) {
       throw Exception(e.message);
     }
+  }
+
+  bool _googleInitialise = false;
+
+  /// Premier passage avec Google : crée le profil applicatif
+  /// (public.users) du compte Supabase Auth connecté. Le nom et l'email
+  /// viennent de Google ; le téléphone (et l'adresse pour un client)
+  /// sont saisis dans l'app.
+  Future<UserModel?> creerProfilGoogle({
+    required String role,
+    required String telephone,
+    String? adresse,
+  }) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return null;
+    final meta = user.userMetadata ?? const {};
+    final nom = (meta['full_name'] ?? meta['name'] ?? '').toString().trim();
+    await _supabase.from('users').insert({
+      'id':        user.id,
+      'nom':       nom.isNotEmpty ? nom : (user.email ?? '').split('@').first,
+      'telephone': telephone,
+      'email':     user.email,
+      'role':      role,
+      'adresse':   adresse,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    return await getUserFromDatabase(user.id);
   }
 
   /// Déconnecte l'utilisateur courant (invalide sa session Supabase Auth).
   // ── Déconnexion ──
   Future<void> signOut() async {
     await _supabase.auth.signOut();
+    // Oublie aussi le compte Google choisi, pour que la prochaine
+    // connexion Google propose à nouveau la liste des comptes.
+    if (_googleInitialise) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
   }
 
   /// Récupère le profil applicatif (table `users`) correspondant à un uid
