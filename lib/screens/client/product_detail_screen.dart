@@ -552,6 +552,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   const SizedBox(height: 16),
 
+                  // Deskripsyon pwodui a (si vandè a te ekri youn).
+                  // Description du produit, si le vendeur en a saisi une.
+                  if (p.description.trim().isNotEmpty) ...[
+                    Text(context.tr('Description'),
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Text(p.description.trim(),
+                        style: TextStyle(
+                            fontSize: 14,
+                            height: 1.4,
+                            color: AppColors.textSecondaryFor(isDark))),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Sélecteur couleur
                   // Affiché seulement si le produit propose des
                   // variantes de couleur. Chaque pastille est colorée

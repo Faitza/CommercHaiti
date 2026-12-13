@@ -211,8 +211,11 @@ class _RecherchePhotoScreenState extends State<RecherchePhotoScreen> {
                             itemCount: _resultats.length,
                             itemBuilder: (_, i) => ProductCardWidget(
                               product: _resultats[i],
-                              onTap: () => context.push('/client/product',
-                                  extra: _resultats[i]),
+                              // Rechèch : foto pwodui a ak boutik ki
+                              // genyen l (ProductShopsScreen).
+                              onTap: () => context.push(
+                                  '/client/product-shops',
+                                  extra: _resultats[i].nom),
                             ),
                           ),
           ),
