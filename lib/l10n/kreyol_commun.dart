@@ -78,4 +78,19 @@ const Map<String, String> kreyolCommun = {
   'Commandez sur CommercHaiti, téléchargez l\'app :': 'Kòmande sou CommercHaiti, telechaje app la :',
   'Prix : {prix}': 'Pri : {prix}',
   'Boutique : {nom}': 'Boutik : {nom}',
+
+  // Formulaire boutique : catégories et sous-catégories en menu
+  // déroulant + valeur écrite par le vendeur.
+  'Choisissez les catégories de produits que vous vendez, puis leurs sous-catégories':
+      'Chwazi kategori pwodui ou vann yo, epi sou-kategori yo',
+  'Choisir une catégorie': 'Chwazi yon kategori',
+  'Autre catégorie (si elle n\'est pas dans la liste)':
+      'Lòt kategori (si li pa nan lis la)',
+  'Cette catégorie est déjà dans la liste': 'Kategori sa a deja nan lis la',
+  'Sous-catégories : {categorie}': 'Sou-kategori : {categorie}',
+  'Choisir une sous-catégorie': 'Chwazi yon sou-kategori',
+  'Autre sous-catégorie (si elle n\'est pas dans la liste)':
+      'Lòt sou-kategori (si li pa nan lis la)',
+  'Cette sous-catégorie est déjà dans la liste':
+      'Sou-kategori sa a deja nan lis la',
 };

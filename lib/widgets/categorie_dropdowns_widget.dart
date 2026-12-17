@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
-import '../constants/categories.dart';
 import '../l10n/traduction.dart';
+import '../services/valeurs_partagees_service.dart';
 
 /// Dropdowns catégorie + sous-catégorie — Faitza COLAS
 /// Branch : feature/categories
@@ -11,12 +11,17 @@ import '../l10n/traduction.dart';
 /// d'ajout et de modification de produit :
 ///  - Catégorie : limitée aux catégories choisies par la boutique
 ///    (`categoriesAutorisees`).
-///  - Sous-catégorie : change selon la catégorie sélectionnée (voir
-///    Categories.sousCategories). Elle est remise à zéro quand la
-///    catégorie change.
+///  - Sous-catégorie : change selon la catégorie sélectionnée. Ce sont
+///    les sous-catégories choisies par la boutique pour cette catégorie
+///    (`sousCategoriesBoutique`) ; si elle n'en a choisi aucune, celles
+///    de l'app (Categories.sousCategories) et des autres vendeurs. Elle
+///    est remise à zéro quand la catégorie change.
 /// L'état (valeurs sélectionnées) est tenu par l'écran parent.
-class CategorieDropdownsWidget extends StatelessWidget {
+class CategorieDropdownsWidget extends StatefulWidget {
   final List<String> categoriesAutorisees;
+  /// Catégorie → sous-catégories choisies par la boutique
+  /// (shops.sous_categories).
+  final Map<String, List<String>> sousCategoriesBoutique;
   final String? categorie;
   final String? sousCategorie;
   final ValueChanged<String?> onCategorieChanged;
@@ -26,12 +31,42 @@ class CategorieDropdownsWidget extends StatelessWidget {
   const CategorieDropdownsWidget({
     super.key,
     required this.categoriesAutorisees,
+    this.sousCategoriesBoutique = const {},
     required this.categorie,
     required this.sousCategorie,
     required this.onCategorieChanged,
     required this.onSousCategorieChanged,
     required this.isDark,
   });
+
+  @override
+  State<CategorieDropdownsWidget> createState() =>
+      _CategorieDropdownsWidgetState();
+}
+
+class _CategorieDropdownsWidgetState extends State<CategorieDropdownsWidget> {
+  ValeursPartagees _partagees = const ValeursPartagees();
+
+  @override
+  void initState() {
+    super.initState();
+    ValeursPartageesService.charger().then((v) {
+      if (mounted) setState(() => _partagees = v);
+    });
+  }
+
+  List<String> get categoriesAutorisees => widget.categoriesAutorisees;
+  String? get categorie => widget.categorie;
+  String? get sousCategorie => widget.sousCategorie;
+  bool get isDark => widget.isDark;
+
+  /// Sous-catégories proposées pour la catégorie choisie.
+  List<String> _sousCategoriesDe(String? cat) {
+    if (cat == null || cat.isEmpty) return const [];
+    final choisies = widget.sousCategoriesBoutique[cat];
+    if (choisies != null && choisies.isNotEmpty) return choisies;
+    return _partagees.sousCategoriesDe(cat);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +80,7 @@ class CategorieDropdownsWidget extends StatelessWidget {
           !categoriesAutorisees.contains(categorie))
         categorie!,
     ];
-    final sousCategoriesConnues = Categories.de(categorie);
+    final sousCategoriesConnues = _sousCategoriesDe(categorie);
     final sousCategories = [
       ...sousCategoriesConnues,
       if (sousCategorie != null &&
@@ -70,7 +105,7 @@ class CategorieDropdownsWidget extends StatelessWidget {
               items: categories
                   .map((c) => DropdownMenuItem(value: c, child: Text(context.tr(c))))
                   .toList(),
-              onChanged: onCategorieChanged,
+              onChanged: widget.onCategorieChanged,
               validator: (v) => v == null || v.isEmpty ? traduire('Requis') : null,
               decoration: _deco(context.tr('Choisir')),
             ),
@@ -84,7 +119,8 @@ class CategorieDropdownsWidget extends StatelessWidget {
             DropdownButtonFormField<String>(
               // La clé inclut la catégorie : changer de catégorie recrée
               // ce champ avec la nouvelle liste de sous-catégories.
-              key: ValueKey('sous-$categorie-$sousCategorie'),
+              key: ValueKey('sous-$categorie-$sousCategorie'
+                  '-${sousCategories.length}'),
               initialValue:
                   sousCategorie?.isEmpty ?? true ? null : sousCategorie,
               isExpanded: true,
@@ -94,7 +130,7 @@ class CategorieDropdownsWidget extends StatelessWidget {
               // Désactivé tant qu'aucune catégorie n'est choisie.
               onChanged: categorie == null || categorie!.isEmpty
                   ? null
-                  : onSousCategorieChanged,
+                  : widget.onSousCategorieChanged,
               validator: (v) => v == null || v.isEmpty ? traduire('Requis') : null,
               decoration: _deco(categorie == null || categorie!.isEmpty
                   ? context.tr('Catégorie d\'abord')

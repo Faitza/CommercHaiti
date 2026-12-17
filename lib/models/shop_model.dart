@@ -3,7 +3,8 @@
 /// Path : lib/models/shop_model.dart
 /// Table Supabase : shops
 /// Colonnes : id, proprietaire_id, nom, description, logo_url,
-///            shop_code, zones_livraison, categories, rating, total_avis,
+///            shop_code, zones_livraison, categories, sous_categories,
+///            rating, total_avis,
 ///            is_open, horaire_ouverture, horaire_fermeture,
 ///            jours_ouverture, is_open_manuel, created_at
 ///
@@ -30,9 +31,15 @@ class ShopModel {
   /// avec son délai estimé (voir ZoneLivraison plus bas).
   final List<ZoneLivraison> zonesLivraison;
   /// Catégories vendues par la boutique (ex : ["Alimentation", "Beauté"]),
-  /// choisies parmi `Categories.toutes` (voir constants/categories.dart).
+  /// choisies dans le menu (Categories.toutes + celles ajoutées par les
+  /// vendeurs) ou écrites par le vendeur.
   /// Limite les catégories proposées à l'ajout d'un produit.
   final List<String> categories;
+  /// Sous-catégories choisies, par catégorie (colonne JSONB
+  /// `sous_categories`, voir migration_valeurs_partagees.sql) :
+  /// {"Alimentation": ["Fruits", "Pwason"]}. Limitent les sous-catégories
+  /// proposées à l'ajout d'un produit (vide = toutes).
+  final Map<String, List<String>> sousCategories;
   /// Note moyenne de la boutique (calculée à partir des avis clients).
   final double rating;
   /// Nombre total d'avis reçus par la boutique.
@@ -73,6 +80,7 @@ class ShopModel {
     required this.shopCode,
     required this.zonesLivraison,
     this.categories = const [],
+    this.sousCategories = const {},
     this.rating = 0.0,
     this.totalAvis = 0,
     this.isOpenBase = true,
@@ -181,6 +189,7 @@ class ShopModel {
                               z as Map<String, dynamic>))
                         .toList(),
       categories:     List<String>.from(map['categories'] ?? const []),
+      sousCategories: lireSousCategories(map['sous_categories']),
       rating:         (map['rating'] ?? 0.0).toDouble(),
       totalAvis:      map['total_avis'] ?? 0,
       isOpenBase:     map['is_open'] ?? true,
@@ -197,6 +206,17 @@ class ShopModel {
     );
   }
 
+  /// Colonne JSONB sous_categories → Map (vide si absente ou invalide).
+  static Map<String, List<String>> lireSousCategories(dynamic v) {
+    if (v is! Map) return const {};
+    return {
+      for (final e in v.entries)
+        if (e.value is List)
+          e.key.toString(): List<String>.from(
+              (e.value as List).map((x) => x.toString())),
+    };
+  }
+
   /// Dart → Supabase
   /// Convertit cet objet en Map (clés snake_case) prête à être envoyée
   /// à Supabase. zonesLivraison est reconverti en liste de Map via le
@@ -210,6 +230,10 @@ class ShopModel {
       'shop_code':        shopCode,
       'zones_livraison':  zonesLivraison.map((z) => z.toMap()).toList(),
       'categories':       categories,
+      // Envoyé seulement s'il y en a : la création de boutique continue
+      // de marcher tant que migration_valeurs_partagees.sql n'a pas été
+      // exécutée.
+      if (sousCategories.isNotEmpty) 'sous_categories': sousCategories,
       'rating':           rating,
       'total_avis':       totalAvis,
       'is_open':          isOpenBase,
